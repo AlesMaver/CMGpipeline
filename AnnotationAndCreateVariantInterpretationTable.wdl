@@ -6,6 +6,7 @@ import "./CreateInterpretationTable.wdl" as CreateInterpretationTable
 
 workflow AnnotateAndTable {
   input {
+    File? database_versions_manifest  # VERSIONS.json in the annotation database root
     File input_variant_string
 
     String sample_basename
@@ -109,6 +110,7 @@ workflow AnnotateAndTable {
 
   call Annotation.AnnotateVCF as AnnotateVCF {
     input:
+      database_versions_manifest = database_versions_manifest,
       sample_basename = sample_basename,
 
       input_vcf = CreateVCFfromString.output_vcf,
@@ -229,6 +231,7 @@ workflow AnnotateAndTable {
     File XLSX_OUTPUT = RenameFile.renamed_file
     File ANNOTATED_VCF = RenameAnnotatedVCF.renamed_file
     File ANNOTATED_VCF_INDEX = RenameAnnotatedVCFIndex.renamed_file
+    String annotation_database_versions = AnnotateVCF.database_versions
   }
 }
 

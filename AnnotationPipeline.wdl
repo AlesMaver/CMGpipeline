@@ -1,6 +1,8 @@
 version 1.0
 ## Copyright CMG@KIGM, Ales Maver
 
+import "./common/versions/CollectVersions.wdl" as Versions
+
 
 # WORKFLOW DEFINITION 
 workflow AnnotateVCF {
@@ -74,6 +76,9 @@ workflow AnnotateVCF {
     File dbNSFP_index
 
     String? targetRegions
+
+    # Optional VERSIONS.json from the database root (common/versions/db_manifest.py)
+    File? database_versions_manifest
 
     #String bgzip_docker = "dockerbiotools/bcftools:latest"
     ##String bcftools_docker = "dceoy/bcftools:latest"
@@ -251,10 +256,27 @@ workflow AnnotateVCF {
       docker = SnpEff_docker
   }
 
+  # Record which annotation database releases this run used (imported by the portal)
+  call Versions.CollectDatabaseVersions as CollectDatabaseVersions {
+    input:
+      database_names = ["gnomAD_vcf", "gnomADexomes_vcf", "TopMed_vcf", "Regeneron_vcf", "GnomAD4_exomes_vcf",
+                        "GnomAD4_genomes_vcf", "blacklisted_regions_bed", "GERP_bed", "SLOpopulation_vcf",
+                        "ClinVar_vcf", "SpliceAI", "dbscSNV", "HPO", "OMIM", "gnomadConstraints", "CGD",
+                        "gnomAD_pLi_bed", "gnomAD_misz_bed", "metaDome_bed", "pext_bed", "dbNSFP", "fasta_reference"],
+      database_files = [gnomAD_vcf, gnomADexomes_vcf, TopMed_vcf, Regeneron_vcf, GnomAD4_exomes_vcf,
+                        GnomAD4_genomes_vcf, blacklisted_regions_bed, GERP_bed, SLOpopulation_vcf,
+                        ClinVar_vcf, SpliceAI, dbscSNV, HPO, OMIM, gnomadConstraints, CGD,
+                        gnomAD_pLi_bed, gnomAD_misz_bed, metaDome_bed, pext_bed, dbNSFP, fasta_reference],
+      database_versions_manifest = database_versions_manifest,
+      workflow_name = "AnnotateVCF"
+  }
+
   # Outputs that will be retained when execution is complete
   output {
     File output_vcf = MergeVCFs.output_vcfgz
     File output_vcf_index = MergeVCFs.output_vcfgz_index
+    File database_versions_file = CollectDatabaseVersions.database_versions_file
+    String database_versions = CollectDatabaseVersions.database_versions
     #File output_table = GenerateVariantTable.output_table
   }
 }

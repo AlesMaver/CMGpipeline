@@ -38,6 +38,7 @@ import "./VEP/Vep2.wdl" as VEP
 # WORKFLOW DEFINITION 
 workflow FastqToVCF {
   input {
+    File? database_versions_manifest  # VERSIONS.json in the annotation database root
     Array[File]? input_fq1
     Array[File]? input_fq2
 
@@ -726,6 +727,7 @@ workflow FastqToVCF {
 
   call Annotation.AnnotateVCF as AnnotateVCF{
     input:
+      database_versions_manifest = database_versions_manifest,
       sample_basename = sample_basename,
       input_vcf = select_first([Mutect2.filtered_vcf, SelectFinalVariants.output_vcf]),
       chromosome_list = chromosome_list,
@@ -980,6 +982,7 @@ workflow FastqToVCF {
 
       call Annotation.AnnotateVCF as AnnotateVCF_DeepVariant{
         input:
+      database_versions_manifest = database_versions_manifest,
     sample_basename = sample_basename,
     output_filename = sample_basename + ".DeepVariant.annotated.vcf",
           input_vcf = DeepVariant.outputVCF,
@@ -1259,6 +1262,8 @@ workflow FastqToVCF {
 
     File output_annotated_vcf = AnnotateVCF.output_vcf
     File output_annotated_vcf_index = AnnotateVCF.output_vcf_index
+    File annotation_database_versions_file = AnnotateVCF.database_versions_file
+    String annotation_database_versions = AnnotateVCF.database_versions
     File? XLSX_OUTPUT = CreateInterpretationTable.XLSX_OUTPUT
 
     File? output_rpkm = Conifer.output_rpkm 
