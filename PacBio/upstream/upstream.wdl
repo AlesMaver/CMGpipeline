@@ -178,6 +178,11 @@ workflow upstream {
     then "~{sample_id}: Reported sex ~{sex} does not match inferred sex ~{mosdepth.inferred_sex}."
     else ""
 
+  # Prefer the lab-reported sex (karyotype) when available; only fall back to the
+  # coverage-based mosdepth inference when sex was not reported, since a wrong
+  # inference silently collapses chrX/chrY STR and SV calls to the wrong ploidy.
+  String resolved_sex = select_first([sex, mosdepth.inferred_sex])
+
   call DeepVariant.deepvariant {
     input:
       sample_id                  = sample_id,
@@ -193,7 +198,7 @@ workflow upstream {
   call Sawfish.sawfish_discover {
     input:
       sample_id               = sample_id,
-      sex                     = mosdepth.inferred_sex,
+      sex                     = resolved_sex,
       aligned_bam             = aligned_bam_data,
       aligned_bam_index       = aligned_bam_index,
       ref_fasta               = ref_map["fasta"],                       # !FileCoercion
@@ -246,7 +251,7 @@ workflow upstream {
   call Trgt.trgt {
     input:
       sample_id          = sample_id,
-      sex                = mosdepth.inferred_sex,
+      sex                = resolved_sex,
       aligned_bam        = select_first([merge_hifi_fail_bams.merged_bam, aligned_bam_data]),
       aligned_bam_index  = select_first([merge_hifi_fail_bams.merged_bam_index, aligned_bam_index]),
       ref_fasta          = ref_map["fasta"],                  # !FileCoercion
@@ -288,6 +293,7 @@ workflow upstream {
     File   mosdepth_region_bed_index        = mosdepth.region_bed_index
     File   mosdepth_depth_distribution_plot = mosdepth.depth_distribution_plot
     String inferred_sex                     = mosdepth.inferred_sex
+    String genotyping_sex                   = resolved_sex
     String stat_depth_mean                  = mosdepth.stat_depth_mean
 
     # per sample sv signatures
