@@ -305,44 +305,57 @@ callCNVs <- function(targets, annotation, test_counts_file, reference_counts_fil
   }
 
   ########################
-  # REFERENCE COUNTS
-  ########################
-  print("Reading reference counts files")
-  for (i in seq_along(reference_counts_files)) {
-    print(paste0("Reading reference counts file ", reference_counts_files[i]))
-    if (i == 1) {
-      df <- read.table(reference_counts_files[i], header = TRUE, sep = "\t")
-    } else {
-      df_current <- read.table(reference_counts_files[i], header = TRUE, sep = "\t")
-      
-      df_current[1:targets_ncol]<-NULL # Skip first four columns that repeat in each file
-      print(head(df_current))
-
-      # Prevent errors due to merging of data frames with unequeal row numbers
-      if(nrow(df) == nrow(df_current)){
-      	df <- cbind(df, df_current)
-	    }
-
-    }
-  }
-  reference_counts = df
-  ###
-
-  ########################
   # TEST COUNTS
   ########################
   print("Reading test counts file")
   test_counts <- read.table(test_counts_file, header = TRUE, sep = "\t")
 
   ########################
+  # REFERENCE COUNTS
+  ########################
+  # Every reference must have been counted on the same targets as the test sample. A counts file made
+  # with another enrichment BED (e.g. diagnostic test changed after the run) is skipped with a message.
+  print("Reading reference counts files")
+  same_targets <- function(x) {
+    nrow(x) == nrow(test_counts) &&
+      all(as.character(x[, 1]) == as.character(test_counts[, 1])) &&
+      all(x[, 2] == test_counts[, 2]) && all(x[, 3] == test_counts[, 3])
+  }
+  df <- test_counts[, 1:targets_ncol]
+  skipped <- character()
+  for (reference_counts_file in reference_counts_files) {
+    print(paste0("Reading reference counts file ", reference_counts_file))
+    df_current <- read.table(reference_counts_file, header = TRUE, sep = "\t")
+    if (!same_targets(df_current)) {
+      cat("WARNING: skipping reference", basename(reference_counts_file), "- its targets (", nrow(df_current),
+          "rows ) differ from the test sample (", nrow(test_counts), "rows ); probably another enrichment BED\n")
+      skipped <- c(skipped, basename(reference_counts_file))
+      next
+    }
+    counts_current <- df_current[, -(1:targets_ncol), drop = FALSE]
+    # The test sample must not be its own reference
+    counts_current <- counts_current[, !colnames(counts_current) %in% colnames(test_counts), drop = FALSE]
+    df <- cbind(df, counts_current)
+  }
+  cat("References used:", ncol(df) - targets_ncol, "- skipped because of different targets:", length(skipped), "\n")
+  if (ncol(df) == targets_ncol) {
+    stop("No usable reference counts files: ", length(skipped), " of ", length(reference_counts_files),
+         " were counted on different targets than the test sample ", sample_name,
+         ". Check that the enrichment BED matches the diagnostic test.")
+  }
+  reference_counts = df
+  # Keep the chrX/chrY counts of the accepted references only
+  if (length(reference_xy_counts_files) > 0) {
+    reference_xy_counts_files <- reference_xy_counts_files[
+      sample_id(reference_xy_counts_files) %in% sample_id(colnames(df)[-(1:targets_ncol)])]
+  }
+
+  ########################
   # REFERENCE AND TEST VECTORS
   ########################
   print("Creating reference and test vectors")
-  my.reference.set <- as.matrix(reference_counts[,(targets_ncol+1):ncol(reference_counts)])
-  head(my.reference.set)
-  # Remove any samples from the references if they are in the test set
-  my.reference.set <- my.reference.set[, !colnames(my.reference.set) %in% colnames(test_counts)]
-  
+  my.reference.set <- as.matrix(reference_counts[, -(1:targets_ncol), drop = FALSE])
+
   my.test <- test_counts[,(targets_ncol+1)]
 
   ########################
