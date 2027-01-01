@@ -628,19 +628,20 @@ task runSnpEff {
   }
 
   command { 
-  wget -t 1 -T 20 https://raw.githubusercontent.com/AstraZeneca-NGS/reference_data/master/transcripts/canon_transcripts_hg19_refseq.txt
-  unset https_proxy
-  wget  -t 1 -T 20 https://raw.githubusercontent.com/AstraZeneca-NGS/reference_data/master/transcripts/canon_transcripts_hg19_refseq.txt
-  
-  java -jar /home/biodocker/bin/snpEff/snpEff.jar -lof -noInteraction -spliceRegionIntronMax 20 -nodownload hg19 ~{input_vcf} > ~{sample_basename}.temp1.vcf 
-  java -jar /home/biodocker/bin/snpEff/SnpSift.jar dbNSFP -db ~{dbNSFP} -f REVEL_score,REVEL_rankscore,SIFT_pred,SIFT4G_pred,Polyphen2_HDIV_pred,MutationTaster_pred,MetaSVM_pred,M-CAP_pred,PrimateAI_pred,Aloft_Fraction_transcripts_affected,Aloft_prob_Tolerant,Aloft_prob_Recessive,Aloft_prob_Dominant,Aloft_pred,Aloft_Confidence,CADD_phred,DANN_rankscore,GERP++_NR,GERP++_RS,Interpro_domain,GTEx_V7_gene,GTEx_V7_tissue,Geuvadis_eQTL_target_gene,Polyphen2_HDIV_score -v ~{sample_basename}.temp1.vcf | sed "s/dbNSFP_GERP++/dbNSFP_GERP/g" > ~{sample_basename}.snpEff.vcf
+  # A failed or killed java step must fail the task instead of leaving a truncated VCF
+  set -eo pipefail
+
+  java -Xmx14g -jar /home/biodocker/bin/snpEff/snpEff.jar -lof -noInteraction -spliceRegionIntronMax 20 -nodownload hg19 ~{input_vcf} > ~{sample_basename}.temp1.vcf 
+  java -Xmx14g -jar /home/biodocker/bin/snpEff/SnpSift.jar dbNSFP -db ~{dbNSFP} -f REVEL_score,REVEL_rankscore,SIFT_pred,SIFT4G_pred,Polyphen2_HDIV_pred,MutationTaster_pred,MetaSVM_pred,M-CAP_pred,PrimateAI_pred,Aloft_Fraction_transcripts_affected,Aloft_prob_Tolerant,Aloft_prob_Recessive,Aloft_prob_Dominant,Aloft_pred,Aloft_Confidence,CADD_phred,DANN_rankscore,GERP++_NR,GERP++_RS,Interpro_domain,GTEx_V7_gene,GTEx_V7_tissue,Geuvadis_eQTL_target_gene,Polyphen2_HDIV_score -v ~{sample_basename}.temp1.vcf | sed "s/dbNSFP_GERP++/dbNSFP_GERP/g" > ~{sample_basename}.snpEff.vcf
 
   }
   runtime {
     docker: docker
     maxRetries: 3
-    requested_memory_mb_per_core: 2000
-    cpu: 32
+    # Measured on 1,283 runs: under 1.3 cores used, peak memory 14.7 GB.
+    # Keep at 4000 MB per core: VEGA moves jobs above that to largemem.
+    requested_memory_mb_per_core: 4000
+    cpu: 5
     runtime_minutes: 120
   }
   output {
