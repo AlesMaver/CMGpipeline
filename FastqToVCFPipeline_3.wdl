@@ -51,7 +51,7 @@ workflow FastqToVCF {
     File? input_cram_hg38_index
 
     String sample_basename
-    String gender
+    String? gender  # male / female; anything else or missing = unknown
     
     File illuminaAdapters
 
@@ -1219,7 +1219,7 @@ workflow FastqToVCF {
         input_bam_or_cram = select_first([ConvertToCram.output_cram, input_cram, ""]),
         input_bam_or_cram_index = select_first([ConvertToCram.output_cram_index, input_cram_index, ""]),
         reference_fasta = reference_fa,
-        sex = gender
+        sex = select_first([gender, "unknown"])
     }
   }
 

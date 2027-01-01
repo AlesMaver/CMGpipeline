@@ -74,6 +74,10 @@ task RunExpansionHunter {
     String? patient_sex  # Optional input for patient sex
   }
 
+  # ExpansionHunter accepts only male/female and exits on anything else; without --sex it uses its own default (female)
+  String sex = select_first([patient_sex, "unknown"])
+  String sex_argument = if (sex == "male" || sex == "female") then "--sex " + sex else ""
+
   output {
     File expansion_hunter_vcf = "~{sample_id}.vcf"
   }
@@ -99,7 +103,7 @@ task RunExpansionHunter {
       --reference "~{reference_fasta}" \
       --variant-catalog variant_catalog.json \
       --output-prefix "~{sample_id}" \
-      ~{if defined(patient_sex) then ("--sex " + patient_sex) else ""}
+      ~{sex_argument}
 
   >>>
   
